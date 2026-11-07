@@ -644,6 +644,14 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
                 .Take(pageSize)
                 .ToListAsync();
 
+            // What each customer has paid so far — the driver's message says what is left to collect
+            var pageIds = bookings.Select(b => b.BookingId).ToList();
+            var paid = await _context.BookingPaymentAllocations.AsNoTracking()
+                .Where(p => pageIds.Contains(p.BookingId) && p.PayerType == PayerType.Customer)
+                .GroupBy(p => p.BookingId)
+                .Select(g => new { g.Key, Paid = g.Sum(x => x.PaidAmount) })
+                .ToDictionaryAsync(x => x.Key, x => x.Paid);
+
             // Dropdown choices come from all of this organisation's bookings, so they don't shrink as filters change
             var addedBy = await OrgBookings
                 .Where(b => b.CreatedByUserId != null)
@@ -675,9 +683,15 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
                     b.Payment,
                     b.CreatedByUserId,
                     CreatedByName = b.CreatedBy != null ? b.CreatedBy.EmployeeName : null,
+                    AdvancePaid = paid.GetValueOrDefault(b.BookingId, 0),
+                    Balance     = b.Amount - paid.GetValueOrDefault(b.BookingId, 0),
                     b.EndDrop, b.StartPickup, b.FullDayHours, b.TripId,
                     b.ExternalEmployeeId,
                     PartnerName = b.ExternalEmployee?.externalEmployeeName,
+                    // For "Send to driver on WhatsApp"
+                    PartnerNumber = b.ExternalEmployee?.externalEmployeeNumber,
+                    DriverName    = b.user != null ? b.user.EmployeeName : null,
+                    DriverNumber  = b.user != null ? b.user.Number : null,
                     b.TransferredFromOrgId,
                     TransferredFromOrgName = b.TransferredFromOrgId != null ? orgNames.GetValueOrDefault(b.TransferredFromOrgId.Value) : null,
                 }),

@@ -42,6 +42,29 @@ namespace TravelManagement.API.Controllers
         [HttpGet("by-date/{date}")]
         public async Task<IActionResult> GetBookingsByDate(DateOnly date)
         {
+            var rows = await EditRowsAsync(q => q
+                .Where(b => b.travelDate == date && b.Status != Status.Canceled
+                         && b.ExternalEmployeeId == null)   // partner bookings are shown in "Extra", not the calendar
+                .OrderBy(b => b.Traveltime));
+            return ApiOk(rows);
+        }
+
+        /// <summary>
+        /// One booking with everything the booking form needs to edit it: partner name /
+        /// number and commission, driver, vehicle, advance, who pays what, trip. Every screen
+        /// opens the form with this, so no field is lost on save (list rows used to leave
+        /// out the partner number — partner bookings could not be saved — and the driver).
+        /// </summary>
+        [HttpGet("{id:int}/for-edit")]
+        public async Task<IActionResult> GetBookingForEdit(int id)
+        {
+            var rows = await EditRowsAsync(q => q.Where(b => b.BookingId == id));
+            return rows.Count == 0 ? ApiNotFound($"Booking with ID {id} not found") : ApiOk(rows[0]);
+        }
+
+        /// <summary>Bookings of this organisation, shaped for the booking form / calendar popup.</summary>
+        private async Task<List<object>> EditRowsAsync(Func<IQueryable<Booking>, IQueryable<Booking>> filter)
+        {
             var bookingQuery = _db.Bookings.AsNoTracking()
                 .Include(b => b.user)
                 .Include(b => b.CreatedBy)
@@ -49,16 +72,15 @@ namespace TravelManagement.API.Controllers
                 .Include(b => b.Vehicle)
                 .Include(b => b.ExternalEmployee)
                 .Include(b => b.Trip)
-                .Where(b => b.travelDate == date && b.Status != Status.Canceled
-                         && b.ExternalEmployeeId == null);   // partner bookings are shown in "Extra", not the calendar
+                .AsQueryable();
 
             if (_tenant.ShouldFilter)
                 bookingQuery = bookingQuery.Where(b => b.OrgId == _tenant.OrgId);
 
-            var bookings = await bookingQuery.OrderBy(b => b.Traveltime).ToListAsync();
+            var bookings = await filter(bookingQuery).ToListAsync();
 
             if (!bookings.Any())
-                return ApiOk(Array.Empty<object>());
+                return new List<object>();
 
             var bookingIds = bookings.Select(b => b.BookingId).ToList();
 
@@ -89,7 +111,11 @@ namespace TravelManagement.API.Controllers
             {
                 b.BookingId, b.travelDate, b.From, b.To,
                 b.VehicleId, b.Vehicle,
-                b.Userid,    b.user,
+                b.Userid,
+                // Only what the screens show — the full user record carried the password hash
+                user = b.user == null ? null : new { b.user.userId, b.user.EmployeeName, b.user.UserName, b.user.Number },
+                DriverName   = b.user?.EmployeeName,
+                DriverNumber = b.user?.Number,
                 b.BookingType, b.Traveltime, b.Status,
                 b.Amount,    b.Pax, b.Assigned,
                 b.CustomerID, b.Customer,
@@ -112,9 +138,12 @@ namespace TravelManagement.API.Controllers
                 OwnerWillPay     = allocDict.TryGetValue(b.BookingId, out var a2) ? a2.OwnerWillPay : 0,
                 CommissionAmount = b.ExternalEmployeeId != null ? commissions.GetValueOrDefault(b.BookingId, 0) : (decimal?)null,
                 EarnedAmount     = b.ExternalEmployeeId == null ? b.Amount : commissions.GetValueOrDefault(b.BookingId, 0),
+                // Flat partner fields too, so the form never has to dig into the object
+                ExternalEmployeeName   = b.ExternalEmployee?.externalEmployeeName,
+                ExternalEmployeeNumber = b.ExternalEmployee?.externalEmployeeNumber,
             });
 
-            return ApiOk(result);
+            return result.Cast<object>().ToList();
         }
 
         [HttpGet("{id}")]
