@@ -65,6 +65,8 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
                 {
                     b.BookingId, b.travelDate, b.ReturnDate, b.Traveltime, b.From, b.To, b.Pax,
                     b.BookingType, b.Status, b.Amount, b.VehicleId, b.Userid, b.TransferredFromOrgId, b.TripId, b.EndDrop, b.StartPickup, b.FullDayHours,
+                    b.Notes, b.FlightNo,
+                    TypeName = b.BookingTypeOption != null ? b.BookingTypeOption.Name : null,
                     CustomerName   = b.Customer != null ? b.Customer.CustomerName : null,
                     CustomerNumber = b.Customer != null ? b.Customer.CustomerNumber : null,
                     VehicleName    = b.Vehicle != null ? b.Vehicle.VehicleName : null,
@@ -111,6 +113,9 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
                     r.EndDrop,
                     r.StartPickup,
                     r.FullDayHours,
+                    r.Notes,
+                    r.FlightNo,
+                    r.TypeName,
                     TripDay  = days == null ? (int?)null : days.IndexOf(r.BookingId) + 1,
                     TripDays = days?.Count,
                 };
@@ -402,6 +407,10 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
 
             booking.OrgId = target.OrgId;
             booking.TransferredFromOrgId = sourceOrgId;
+            // Booking types and rent-a-car models belong to each organisation: keep what the
+            // booking works like (BookingType), drop the links to the old organisation's lists
+            booking.BookingTypeOptionId = null;
+            booking.RentalCarModelId = null;
             booking.TransferredAt = DateTime.UtcNow;
             AssignmentRules.SyncStatus(booking);
 

@@ -481,11 +481,19 @@ namespace TravelManagement.API.Controllers
                 .Select(b => new
                 {
                     b.BookingType, b.Amount, b.travelDate, b.CustomerID, b.Status, b.ExternalEmployeeId, b.TransferredFromOrgId,
+                    TypeName = b.BookingTypeOption != null ? b.BookingTypeOption.Name : null,
                     Agent = b.TravelAgent != null ? b.TravelAgent.Name : null,
                 })
                 .ToListAsync();
             var cancelled = await inPeriod.CountAsync(b => b.Status == Status.Canceled);
             var earned     = await EarnedAsync(live);
+            var orgId = _tenant.ShouldFilter ? _tenant.OrgId : 0;
+            var builtInNames = (await _db.BookingTypeOptions.AsNoTracking()
+                    .Where(o => o.IsBuiltIn && (orgId == 0 || o.OrgId == orgId))
+                    .OrderBy(o => o.SortOrder)
+                    .Select(o => new { o.BaseType, o.Name })
+                    .ToListAsync())
+                .GroupBy(o => o.BaseType).ToDictionary(g => g.Key, g => g.First().Name);
 
             // Partner bookings earn only their commission; ones with none recorded add ₹0 —
             // shown so a low "Earned" next to many bookings explains itself
@@ -594,8 +602,10 @@ namespace TravelManagement.API.Controllers
                     Change   = new { Bookings = Pct(rows.Count, prevCount), Earned = Pct(earned, prevEarned) },
                 },
                 NextDays = nextDays,
-                ByType = rows.GroupBy(r => r.BookingType.ToString())
-                    .Select(g => new { Type = g.Key, Count = g.Count(), Amount = g.Sum(r => r.Amount) })
+                // The organisation's own type names; bookings from before booking types count under
+                // the starting-list type of the same kind (so "Sightseeing" isn't listed twice)
+                ByType = rows.GroupBy(r => new { Type = r.BookingType.ToString(), Name = r.TypeName ?? builtInNames.GetValueOrDefault(r.BookingType) })
+                    .Select(g => new { g.Key.Type, g.Key.Name, Count = g.Count(), Amount = g.Sum(r => r.Amount) })
                     .OrderByDescending(g => g.Count).ToList(),
                 // Where bookings come from: each travel agent / hotel, or direct
                 BySource = rows.GroupBy(r => r.Agent ?? "Direct")

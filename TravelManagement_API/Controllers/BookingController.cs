@@ -72,6 +72,8 @@ namespace TravelManagement.API.Controllers
                 .Include(b => b.Vehicle)
                 .Include(b => b.ExternalEmployee)
                 .Include(b => b.Trip)
+                .Include(b => b.RentalCarModel)
+                .Include(b => b.BookingTypeOption)
                 .AsQueryable();
 
             if (_tenant.ShouldFilter)
@@ -128,6 +130,13 @@ namespace TravelManagement.API.Controllers
                 b.EndDrop,
                 b.StartPickup,
                 b.FullDayHours,
+                b.Notes,
+                b.NotesOnInvoice,
+                b.FlightNo,
+                b.RentalCarModelId,
+                ModelName = b.RentalCarModel != null ? b.RentalCarModel.DisplayName : null,
+                b.BookingTypeOptionId,
+                TypeName = b.BookingTypeOption != null ? b.BookingTypeOption.Name : null,
                 b.ReturnTime,
                 b.SecurityDeposit,
                 TripStayName     = b.Trip != null ? b.Trip.StayName : null,

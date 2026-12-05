@@ -15,6 +15,8 @@ namespace TravelManagement.Core.DTOs
         public int? VehicleId { get; set; }
         public int? UserId { get; set; }
         public string BookingType { get; set; } = "Notspecified";
+        /// <summary>The organisation's own type (Business Hub → Booking types); sets BookingType from what it works like</summary>
+        public int? BookingTypeOptionId { get; set; }
         // null = keep the existing status on edit (Pending for a new booking)
         public string? BookingStatus { get; set; }
         public string? ExternalEmployee { get; set; }
@@ -32,6 +34,12 @@ namespace TravelManagement.Core.DTOs
 
         /// <summary>Sightseeing / full day ending with a drop elsewhere (airport, station, another hotel).</summary>
         public string? EndDrop { get; set; }
+        /// <summary>Optional note for the team and the driver (max 500)</summary>
+        public string? Notes { get; set; }
+        /// <summary>Print the note on the customer's invoice too</summary>
+        public bool NotesOnInvoice { get; set; }
+        /// <summary>Optional flight / train number (max 30)</summary>
+        public string? FlightNo { get; set; }
 
         /// <summary>Tour starting with a pickup (airport, station, another hotel).</summary>
         public string? StartPickup { get; set; }
@@ -42,6 +50,8 @@ namespace TravelManagement.Core.DTOs
         /// <summary>Self-drive rental: return time and refundable security deposit.</summary>
         public TimeOnly? ReturnTime { get; set; }
         public decimal? SecurityDeposit { get; set; }
+        /// <summary>Self-drive rental: the car model rented (Business Hub → Rent-a-car models)</summary>
+        public int? RentalCarModelId { get; set; }
 
         /// <summary>Add this booking (or package days) to an existing trip of the same customer.</summary>
         public int? TripId { get; set; }

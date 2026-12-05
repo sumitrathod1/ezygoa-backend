@@ -16,7 +16,7 @@ namespace TravelManagement.Core.DTOs
         /// <summary>"HH:mm" — may be past midnight (from 19:00 to 08:00)</summary>
         public string To { get; set; } = "00:00";
         public decimal Amount { get; set; }
-        /// <summary>FullDay | Transfer (airport / station pickup &amp; drop) | All</summary>
+        /// <summary>FullDay | Transfer (airport / station pickup &amp; drop) | Sightseeing | All | "Types:4,7" (the organisation's own booking types)</summary>
         public string AppliesTo { get; set; } = "FullDay";
     }
 

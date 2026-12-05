@@ -54,6 +54,10 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
                 {
                     b.BookingId, b.travelDate, b.ReturnDate, b.Traveltime, b.BookingType, b.From, b.To, b.Pax,
                     b.Amount, b.Status, b.ExternalEmployeeId, b.EndDrop, b.StartPickup, b.FullDayHours,
+                    b.Notes, b.NotesOnInvoice, b.FlightNo,
+                    TypeName = b.BookingTypeOption != null ? b.BookingTypeOption.Name : null,
+                    b.BookingTypeOptionId,
+                    ModelName = b.RentalCarModel != null ? (b.RentalCarModel.Variant != null ? b.RentalCarModel.Name + " " + b.RentalCarModel.Variant : b.RentalCarModel.Name) : null,
                     RateCategory = b.Vehicle != null ? b.Vehicle.RateCategory : null,
                     Vehicle = b.Vehicle != null ? b.Vehicle.VehicleName : null,
                     Driver  = b.user != null ? b.user.EmployeeName : null,
@@ -96,6 +100,15 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
                 CustomerBookings = customerCount,
             };
 
+            // The organisation's saved places help name the area of a long Maps address
+            var areaNames = (await _context.Places.AsNoTracking()
+                    .Where(p => p.OrgId == booking.OrgId)
+                    .Select(p => new { p.Name, p.Aliases })
+                    .ToListAsync())
+                .SelectMany(p => new[] { p.Name }.Concat((p.Aliases ?? "").Split(',')))
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .ToList();
+
             // A package's advance is stored on its first day; whatever is more than that day's
             // amount counts towards the next bookings on the invoice (else it vanished)
             decimal carry = 0;
@@ -112,9 +125,18 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
                     ReturnDate  = r.ReturnDate,
                     TravelTime  = r.Traveltime,
                     BookingType = r.BookingType.ToString(),
-                    TypeLabel   = BookingLabels.Label(r.BookingType, r.EndDrop, r.StartPickup, r.FullDayHours),
+                    // "Not specified" means nothing to a customer
+                    TypeLabel   = r.BookingType == BookingType.Notspecified && r.TypeName == null
+                        ? "Trip"
+                        : r.BookingType == BookingType.SelfDriveRental && r.ModelName != null
+                        ? $"Self-drive {r.ModelName}"
+                        : BookingLabels.Label(r.BookingType, PlaceLabel.Short(r.EndDrop, areaNames), PlaceLabel.Short(r.StartPickup, areaNames), r.FullDayHours, r.TypeName),
                     EndDrop     = r.EndDrop,
                     From = r.From, To = r.To, Pax = r.Pax,
+                    Route = PlaceLabel.Route(r.From, r.To, areaNames),
+                    // Only notes the admin chose to show the customer
+                    Note     = r.NotesOnInvoice ? r.Notes : null,
+                    FlightNo = r.FlightNo,
                     Vehicle = own ? r.Vehicle : null,
                     Driver  = own ? r.Driver : null,
                     Amount  = r.Amount,
@@ -129,17 +151,34 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
             {
                 var terms = await InvoiceTermsStore.GetAsync(_context, booking.OrgId);
                 var block = new InvoiceTermsBlock();
+
+                // Types named in "Types:…" rows. A starting-list type also stands for bookings made
+                // before booking types existed (no type of their own, same built-in type) — else a
+                // "Sightseeing" charge skipped every older sightseeing booking.
+                var namedIds = terms.NightCharges.SelectMany(n => InvoiceTermsStore.ChosenTypes(n.AppliesTo) ?? new List<int>()).Distinct().ToList();
+                var namedTypes = namedIds.Count == 0 ? new List<BookingTypeOption>() : await _context.BookingTypeOptions.AsNoTracking()
+                    .Where(o => o.OrgId == booking.OrgId && namedIds.Contains(o.BookingTypeOptionId)).ToListAsync();
+                bool IsChosen(int? optionId, BookingType type, List<int> chosen) =>
+                    optionId != null
+                        ? chosen.Contains(optionId.Value)
+                        : namedTypes.Any(o => chosen.Contains(o.BookingTypeOptionId) && o.IsBuiltIn && o.BaseType == type);
                 bool IsTransfer(BookingType t) => t is BookingType.AirportPickup or BookingType.AirportDrop or BookingType.RailwayStation;
+                bool IsTour(BookingType t) => t is BookingType.SightSeeing or BookingType.NorthGoaSightseeing
+                    or BookingType.SouthGoaSightseeing or BookingType.DudhsagarTour;
 
                 foreach (var n in terms.NightCharges.Where(n => n.Amount > 0))
                 {
+                    // Pickup / drop only when its time falls inside the window (or the time is not known yet)
+                    bool InTime(TimeOnly? t) => t == null || InvoiceTermsStore.InWindow(t.Value, n.From, n.To);
+                    var chosen = InvoiceTermsStore.ChosenTypes(n.AppliesTo);
                     var applies = n.AppliesTo switch
                     {
-                        "All"      => live.Count > 0,
-                        // Pickup / drop only when its time falls inside the window (or the time is not known yet)
-                        "Transfer" => live.Any(r => IsTransfer(r.BookingType)
-                                        && (r.Traveltime == null || InvoiceTermsStore.InWindow(r.Traveltime.Value, n.From, n.To))),
-                        _          => data.HasFullDay,
+                        "All"         => live.Count > 0,
+                        "Transfer"    => live.Any(r => IsTransfer(r.BookingType) && InTime(r.Traveltime)),
+                        "Sightseeing" => live.Any(r => IsTour(r.BookingType)),
+                        _ when chosen != null => live.Any(r => IsChosen(r.BookingTypeOptionId, r.BookingType, chosen)
+                                                           && (!IsTransfer(r.BookingType) || InTime(r.Traveltime))),
+                        _             => data.HasFullDay,
                     };
                     if (applies) block.NightCharges.Add(n);
                 }

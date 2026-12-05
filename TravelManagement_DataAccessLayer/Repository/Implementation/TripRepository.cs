@@ -80,6 +80,7 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
                 {
                     b.BookingId, TravelDate = b.travelDate, TravelTime = b.Traveltime, b.ReturnDate,
                     b.From, b.To, b.EndDrop, b.StartPickup, b.FullDayHours, b.Pax, b.Amount, BookingType = b.BookingType.ToString(), Status = b.Status.ToString(),
+                    TypeName = b.BookingTypeOption != null ? b.BookingTypeOption.Name : null,
                     b.VehicleId, VehicleName = b.Vehicle != null ? b.Vehicle.VehicleName : null,
                     UserId = b.Userid, DriverName = b.user != null ? b.user.EmployeeName : null,
                     b.ExternalEmployeeId,

@@ -40,6 +40,8 @@ namespace TravelManagement.DataAccessLayer.Entities
         public DbSet<Trip> Trips { get; set; }
         public DbSet<InvoiceSettings> InvoiceSettings { get; set; }
         public DbSet<SystemSettings> SystemSettings { get; set; }
+        public DbSet<RentalCarModel> RentalCarModels { get; set; }
+        public DbSet<BookingTypeOption> BookingTypeOptions { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -224,6 +226,18 @@ namespace TravelManagement.DataAccessLayer.Entities
                 new Place { PlaceId = 30, Name = "Palolem",  Aliases = "Palolem Beach",  Zone = PlaceZone.South, PickupAllowed = false, DropAllowed = true, RestrictionMessage = southMsg, OrgId = 1 },
                 new Place { PlaceId = 31, Name = "Agonda",   Aliases = "Agonda Beach",   Zone = PlaceZone.South, PickupAllowed = false, DropAllowed = true, RestrictionMessage = southMsg, OrgId = 1 }
             );
+
+            modelBuilder.Entity<RentalCarModel>().Property(m => m.PricePerDay).HasPrecision(18, 2);
+            modelBuilder.Entity<RentalCarModel>().Property(m => m.SecurityDeposit).HasPrecision(18, 2);
+            modelBuilder.Entity<RentalCarModel>().Property(m => m.ExtraKmRate).HasPrecision(18, 2);
+            modelBuilder.Entity<RentalCarModel>().Ignore(m => m.DisplayName);
+            modelBuilder.Entity<RentalCarModel>().HasIndex(m => new { m.OrgId, m.Name, m.Variant });
+            modelBuilder.Entity<Booking>().HasOne(b => b.RentalCarModel).WithMany()
+                .HasForeignKey(b => b.RentalCarModelId).OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<BookingTypeOption>().HasIndex(o => new { o.OrgId, o.SortOrder });
+            modelBuilder.Entity<Booking>().HasOne(b => b.BookingTypeOption).WithMany()
+                .HasForeignKey(b => b.BookingTypeOptionId).OnDelete(DeleteBehavior.SetNull);
 
             modelBuilder.Entity<SystemSettings>().HasData(new SystemSettings { Id = 1, SessionDays = TravelManagement.Core.Models.SystemSettings.DefaultSessionDays });
 

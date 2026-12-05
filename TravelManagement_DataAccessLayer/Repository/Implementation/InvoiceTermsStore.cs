@@ -50,7 +50,8 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
                 .Select(n => new NightChargeDTO
                 {
                     Label = n.Label.Trim(), From = n.From, To = n.To, Amount = Math.Max(0, n.Amount),
-                    AppliesTo = n.AppliesTo is "Transfer" or "All" ? n.AppliesTo : "FullDay",
+                    AppliesTo = n.AppliesTo is "Transfer" or "All" or "Sightseeing" || ChosenTypes(n.AppliesTo) is { Count: > 0 }
+                        ? n.AppliesTo : "FullDay",
                 }).ToList();
             var rates = dto.ExtraRates
                 .Where(r => !string.IsNullOrWhiteSpace(r.Category))
@@ -69,6 +70,15 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
             row.UpdatedAt        = DateTime.UtcNow;
             await db.SaveChangesAsync();
             return new InvoiceTermsDTO { NightCharges = nights, ExtraRates = rates, OtherTerms = row.OtherTerms };
+        }
+
+        /// <summary>"Types:4,7" → the organisation's own booking types it applies to; null for anything else.</summary>
+        public static List<int>? ChosenTypes(string? appliesTo)
+        {
+            if (appliesTo == null || !appliesTo.StartsWith("Types:", StringComparison.Ordinal)) return null;
+            var ids = appliesTo["Types:".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => int.TryParse(x, out var i) ? i : 0).Where(i => i > 0).Distinct().ToList();
+            return ids.Count > 0 ? ids : null;
         }
 
         /// <summary>Is the time inside the window? Windows may run past midnight (19:00 → 08:00).</summary>

@@ -320,6 +320,9 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
 
             BookingType bookingType = Enum.TryParse<BookingType>(dto.BookingType, out var bType)
                 ? bType : BookingType.Notspecified;
+            // The organisation's own type decides what the booking works like
+            var typeOption = await OwnTypeOptionAsync(dto.BookingTypeOptionId);
+            if (typeOption != null) bookingType = typeOption.BaseType;
             Payment paymentSource = dto.Payment == "ExternalEmployee"
                 ? Payment.ExternalEmployee : Payment.Admin;
 
@@ -354,6 +357,8 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
                 {
                     BookingType dayBType = Enum.TryParse<BookingType>(dayBooking.BookingType, out var bt)
                         ? bt : BookingType.Notspecified;
+                    var dayOption = await OwnTypeOptionAsync(dayBooking.BookingTypeOptionId);
+                    if (dayOption != null) dayBType = dayOption.BaseType;
 
                     var booking = new Booking
                     {
@@ -364,6 +369,7 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
                         Userid        = nullUserId,
                         Traveltime    = dayBooking.TravelTime,
                         BookingType   = dayBType,
+                        BookingTypeOptionId = dayOption?.BookingTypeOptionId,
                         travelDate    = dayBooking.TravelDate,
                         Status        = Status.Pending,
                         Pax           = dto.Pax,
@@ -376,6 +382,9 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
                         EndDrop       = Clean(dayBooking.EndDrop),
                         StartPickup   = Clean(dayBooking.StartPickup),
                         FullDayHours  = dayBType == BookingType.FullDay ? FullDayPackage(dayBooking.FullDayHours) : null,
+                        Notes          = Limit(Clean(dayBooking.Notes) ?? Clean(dto.Notes), 500),
+                        NotesOnInvoice = dto.NotesOnInvoice,
+                        FlightNo       = Limit(Clean(dayBooking.FlightNo), 30),
                     };
                     AssignmentRules.SyncStatus(booking);
                     await _context.Bookings.AddAsync(booking);
@@ -416,6 +425,7 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
             target.Userid             = isExternalBooking ? null : nullUserId;
             target.CustomerID         = customer.CustomersId;
             target.BookingType        = bookingType;
+            target.BookingTypeOptionId = typeOption?.BookingTypeOptionId;
             target.travelDate         = dto.BookingDate;
             target.ReturnDate         = dto.ReturnDate;
             target.Traveltime         = dto.BookingTime;
@@ -429,8 +439,12 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
             target.EndDrop            = Clean(dto.EndDrop);
             target.StartPickup        = Clean(dto.StartPickup);
             target.FullDayHours       = bookingType == BookingType.FullDay ? FullDayPackage(dto.FullDayHours) : null;
+            target.Notes              = Limit(Clean(dto.Notes), 500);
+            target.NotesOnInvoice     = dto.NotesOnInvoice && target.Notes != null;
+            target.FlightNo           = Limit(Clean(dto.FlightNo), 30);
             target.ReturnTime         = bookingType == BookingType.SelfDriveRental ? dto.ReturnTime : null;
             target.SecurityDeposit    = bookingType == BookingType.SelfDriveRental && dto.SecurityDeposit > 0 ? dto.SecurityDeposit : null;
+            target.RentalCarModelId   = bookingType == BookingType.SelfDriveRental ? await OwnCarModelIdAsync(dto.RentalCarModelId) : null;
             if (trip == null) target.TripId = null;
             // No explicit status from the client: Pending / Assigned follows the driver and vehicle
             if (string.IsNullOrWhiteSpace(dto.BookingStatus)) AssignmentRules.SyncStatus(target);
@@ -608,6 +622,8 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
                 .Include(b => b.CreatedBy)
                 .Include(b => b.ExternalEmployee)
                 .Include(b => b.TravelAgent)
+                .Include(b => b.RentalCarModel)
+                .Include(b => b.BookingTypeOption)
                 .AsQueryable();
 
             if (filterDTO.PerticularDate.HasValue) query = query.Where(b => b.travelDate == filterDTO.PerticularDate.Value);
@@ -686,6 +702,11 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
                     AdvancePaid = paid.GetValueOrDefault(b.BookingId, 0),
                     Balance     = b.Amount - paid.GetValueOrDefault(b.BookingId, 0),
                     b.EndDrop, b.StartPickup, b.FullDayHours, b.TripId,
+                    b.Notes, b.NotesOnInvoice, b.FlightNo,
+                    b.RentalCarModelId,
+                    ModelName = b.RentalCarModel != null ? b.RentalCarModel.DisplayName : null,
+                    b.BookingTypeOptionId,
+                    TypeName = b.BookingTypeOption != null ? b.BookingTypeOption.Name : null,
                     b.ExternalEmployeeId,
                     PartnerName = b.ExternalEmployee?.externalEmployeeName,
                     // For "Send to driver on WhatsApp"
@@ -1118,6 +1139,25 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
         }
 
         private static string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+
+        /// <summary>One of this organisation's own booking types, or none.</summary>
+        private async Task<BookingTypeOption?> OwnTypeOptionAsync(int? optionId)
+        {
+            if (optionId is null or <= 0) return null;
+            return await _context.BookingTypeOptions.AsNoTracking()
+                       .FirstOrDefaultAsync(o => o.BookingTypeOptionId == optionId && o.OrgId == _tenant.WriteOrgId)
+                   ?? throw new ArgumentException("Choose one of your booking types.");
+        }
+
+        /// <summary>A rent-a-car model of this organisation, or none.</summary>
+        private async Task<int?> OwnCarModelIdAsync(int? modelId)
+        {
+            if (modelId is null or <= 0) return null;
+            var ok = await _context.RentalCarModels.AnyAsync(m => m.RentalCarModelId == modelId && m.OrgId == _tenant.WriteOrgId);
+            if (!ok) throw new ArgumentException("Choose one of your rent-a-car models.");
+            return modelId;
+        }
+        private static string? Limit(string? v, int max) => v == null || v.Length <= max ? v : v[..max];
 
         /// <summary>Only the two Full Day packages exist: 8 hr / 80 km and 12 hr / 120 km.</summary>
         private static int? FullDayPackage(int? hours) => hours is 8 or 12 ? hours : null;

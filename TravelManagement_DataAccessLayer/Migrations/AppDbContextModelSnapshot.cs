@@ -117,6 +117,9 @@ namespace TravelManagement_DataAccessLayer.Migrations
                     b.Property<int>("BookingType")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("BookingTypeOptionId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("CreatedByUserId")
                         .HasColumnType("integer");
 
@@ -129,11 +132,22 @@ namespace TravelManagement_DataAccessLayer.Migrations
                     b.Property<int?>("ExternalEmployeeId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("FlightNo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
                     b.Property<string>("From")
                         .HasColumnType("text");
 
                     b.Property<int?>("FullDayHours")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("NotesOnInvoice")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("OrgId")
                         .HasColumnType("integer");
@@ -146,6 +160,9 @@ namespace TravelManagement_DataAccessLayer.Migrations
 
                     b.PrimitiveCollection<int[]>("Payments")
                         .HasColumnType("integer[]");
+
+                    b.Property<int?>("RentalCarModelId")
+                        .HasColumnType("integer");
 
                     b.Property<DateOnly?>("ReturnDate")
                         .HasColumnType("date");
@@ -192,11 +209,15 @@ namespace TravelManagement_DataAccessLayer.Migrations
 
                     b.HasKey("BookingId");
 
+                    b.HasIndex("BookingTypeOptionId");
+
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("CustomerID");
 
                     b.HasIndex("ExternalEmployeeId");
+
+                    b.HasIndex("RentalCarModelId");
 
                     b.HasIndex("TravelAgentId");
 
@@ -253,6 +274,49 @@ namespace TravelManagement_DataAccessLayer.Migrations
                     b.HasIndex("TravelAgentId");
 
                     b.ToTable("BookingPaymentAllocations");
+                });
+
+            modelBuilder.Entity("TravelManagement.Core.Models.BookingTypeOption", b =>
+                {
+                    b.Property<int>("BookingTypeOptionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("BookingTypeOptionId"));
+
+                    b.Property<int>("BaseType")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("DefaultFrom")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("DefaultTo")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsBuiltIn")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("OrgId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.HasKey("BookingTypeOptionId");
+
+                    b.HasIndex("OrgId", "SortOrder");
+
+                    b.ToTable("BookingTypeOptions");
                 });
 
             modelBuilder.Entity("TravelManagement.Core.Models.BusinessExpense", b =>
@@ -1327,6 +1391,57 @@ namespace TravelManagement_DataAccessLayer.Migrations
                     b.ToTable("RateCharts");
                 });
 
+            modelBuilder.Entity("TravelManagement.Core.Models.RentalCarModel", b =>
+                {
+                    b.Property<int>("RentalCarModelId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("RentalCarModelId"));
+
+                    b.Property<decimal?>("ExtraKmRate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("KmPerDay")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("OrgId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("PricePerDay")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int?>("Seats")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("SecurityDeposit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Variant")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("RentalCarModelId");
+
+                    b.HasIndex("OrgId", "Name", "Variant");
+
+                    b.ToTable("RentalCarModels");
+                });
+
             modelBuilder.Entity("TravelManagement.Core.Models.RentalRate", b =>
                 {
                     b.Property<int>("RentalRateId")
@@ -1856,6 +1971,9 @@ namespace TravelManagement_DataAccessLayer.Migrations
                     b.Property<DateOnly>("RegistrationDate")
                         .HasColumnType("date");
 
+                    b.Property<int?>("RentalCarModelId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Seatingcapacity")
                         .HasColumnType("integer");
 
@@ -1962,6 +2080,11 @@ namespace TravelManagement_DataAccessLayer.Migrations
 
             modelBuilder.Entity("TravelManagement.Core.Models.Booking", b =>
                 {
+                    b.HasOne("TravelManagement.Core.Models.BookingTypeOption", "BookingTypeOption")
+                        .WithMany()
+                        .HasForeignKey("BookingTypeOptionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("TravelManagement.Core.Models.User", "CreatedBy")
                         .WithMany()
                         .HasForeignKey("CreatedByUserId")
@@ -1976,6 +2099,11 @@ namespace TravelManagement_DataAccessLayer.Migrations
                     b.HasOne("TravelManagement.Core.Models.ExternalEmployee", "ExternalEmployee")
                         .WithMany()
                         .HasForeignKey("ExternalEmployeeId");
+
+                    b.HasOne("TravelManagement.Core.Models.RentalCarModel", "RentalCarModel")
+                        .WithMany()
+                        .HasForeignKey("RentalCarModelId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("TravelManagement.Core.Models.TravelAgent", "TravelAgent")
                         .WithMany()
@@ -1995,11 +2123,15 @@ namespace TravelManagement_DataAccessLayer.Migrations
                         .WithMany()
                         .HasForeignKey("VehicleId");
 
+                    b.Navigation("BookingTypeOption");
+
                     b.Navigation("CreatedBy");
 
                     b.Navigation("Customer");
 
                     b.Navigation("ExternalEmployee");
+
+                    b.Navigation("RentalCarModel");
 
                     b.Navigation("TravelAgent");
 

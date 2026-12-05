@@ -124,9 +124,12 @@ namespace TravelManagement.API.Reports
                                     x.Span($"   #{l.BookingId}").FontColor(Muted).FontSize(8);
                                     if (l.Status == "Canceled") x.Span("   CANCELLED").FontColor(Due).Bold().FontSize(8);
                                 });
-                                c.Item().Text($"{l.From ?? "—"}  →  {l.To ?? "—"}");
+                                c.Item().Text(string.IsNullOrEmpty(l.Route) ? $"{l.From ?? "—"}  →  {l.To ?? "—"}" : l.Route);
+                                if (!string.IsNullOrWhiteSpace(l.Note))
+                                    c.Item().Text(l.Note).Italic().FontColor("#334155").FontSize(8.5f);
                                 var extra = string.Join("  ·  ", new[]
                                 {
+                                    string.IsNullOrWhiteSpace(l.FlightNo) ? null : $"Flight / train: {l.FlightNo}",
                                     l.Pax > 0 ? $"{l.Pax} passenger{(l.Pax == 1 ? "" : "s")}" : null,
                                     l.Vehicle, l.Driver != null ? "Driver: " + l.Driver : null,
                                 }.Where(x => !string.IsNullOrWhiteSpace(x)));
@@ -166,7 +169,7 @@ namespace TravelManagement.API.Reports
 
                             if (tc.NightCharges.Count > 0)
                             {
-                                c.Item().Text("Driver night charges").Bold();
+                                c.Item().Text("Extra charges").Bold();
                                 foreach (var n in tc.NightCharges)
                                     c.Item().Row(r =>
                                     {
@@ -174,6 +177,7 @@ namespace TravelManagement.API.Reports
                                         var name = n.Label.ToLowerInvariant();
                                         var applies = n.AppliesTo == "FullDay" && !name.Contains("full day") ? "  (Full Day)"
                                             : n.AppliesTo == "Transfer" && !name.Contains("airport") && !name.Contains("station") ? "  (airport / station pickup or drop)"
+                                            : n.AppliesTo == "Sightseeing" && !name.Contains("sightseeing") && !name.Contains("tour") ? "  (sightseeing / tours)"
                                             : "";
                                         r.RelativeItem().Text($"•  {n.Label}{applies}");
                                         r.ConstantItem(70).AlignRight().Text(Rs(n.Amount)).Bold();

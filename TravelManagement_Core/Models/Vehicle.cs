@@ -37,6 +37,9 @@ namespace TravelManagement.Core.Models
         /// <summary>Row of the invoice "extra hour / km" table this car is charged by (e.g. "Ertiga").</summary>
         public string? RateCategory { get; set; }
 
+        /// <summary>Which rent-a-car model this car is (so picking the model suggests it). Optional.</summary>
+        public int? RentalCarModelId { get; set; }
+
         // Multi-tenancy
         public int OrgId { get; set; } = 1;
     }

@@ -185,6 +185,7 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
                 .AsNoTracking()
                 .Include(b => b.Customer)
                 .Include(b => b.Vehicle)
+                .Include(b => b.BookingTypeOption)
                 .Where(b => b.Userid == userId && b.Status != Status.Canceled)
                 .OrderByDescending(b => b.travelDate)
                 .ToListAsync();
@@ -210,6 +211,8 @@ namespace TravelManagement.DataAccessLayer.Repository.Implementation
                 {
                     b.BookingId, b.travelDate, b.Traveltime, b.From, b.To,
                     b.VehicleId, b.BookingType, b.Vehicle, b.Amount, b.Status, b.Customer,
+                    b.Notes, b.FlightNo, b.EndDrop, b.StartPickup, b.FullDayHours,
+                    TypeName = b.BookingTypeOption != null ? b.BookingTypeOption.Name : null,
                     AdvancePaid = pay?.TotalPaid ?? 0,
                     TotalAllocated = pay?.TotalAllocated ?? 0,
                     Balance = b.Amount - (pay?.TotalPaid ?? 0)

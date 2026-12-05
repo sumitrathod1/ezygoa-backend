@@ -48,7 +48,8 @@ namespace TravelManagement.API.Controllers
                 {
                     b.BookingId, b.travelDate, b.Traveltime, b.ReturnDate, b.ReturnTime,
                     b.From, b.To, b.Pax, b.Amount, b.Status, b.SecurityDeposit, b.TripId, b.TravelAgentId,
-                    b.VehicleId,
+                    b.VehicleId, b.RentalCarModelId,
+                    ModelName     = b.RentalCarModel != null ? (b.RentalCarModel.Variant != null ? b.RentalCarModel.Name + " " + b.RentalCarModel.Variant : b.RentalCarModel.Name) : null,
                     VehicleName   = b.Vehicle != null ? b.Vehicle.VehicleName : null,
                     VehicleNumber = b.Vehicle != null ? b.Vehicle.VehicleNumber : null,
                     b.ExternalEmployeeId,
@@ -88,7 +89,7 @@ namespace TravelManagement.API.Controllers
                     PickupLocation = r.From, ReturnLocation = r.To,
                     r.Pax, r.Amount, Paid = p, Balance = Math.Max(0, r.Amount - p), r.SecurityDeposit,
                     Status = r.Status.ToString(), State = state,
-                    r.VehicleId, r.VehicleName, r.VehicleNumber,
+                    r.VehicleId, r.VehicleName, r.VehicleNumber, r.RentalCarModelId, r.ModelName,
                     r.ExternalEmployeeId, r.PartnerName, r.PartnerNumber,
                     Commission = s?.CommissionAmount,
                     CashWithPartner = s != null && s.CashCollectedBy == CashCollectedBy.ExternalEmployee,

@@ -49,6 +49,11 @@ namespace TravelManagement.Core.DTOs
         public string? EndDrop { get; set; }
         public string? From { get; set; }
         public string? To { get; set; }
+        /// <summary>Short and readable: "The Ark Comforts, Palolem  →  Dabolim Airport", or "… (return trip)"</summary>
+        public string Route { get; set; } = string.Empty;
+        /// <summary>The booking's note, only when "Show on invoice" was ticked</summary>
+        public string? Note { get; set; }
+        public string? FlightNo { get; set; }
         public int Pax { get; set; }
         /// <summary>Own vehicle / driver only — a partner's details are never put on a customer invoice.</summary>
         public string? Vehicle { get; set; }

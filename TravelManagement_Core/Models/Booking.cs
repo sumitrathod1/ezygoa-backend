@@ -90,6 +90,28 @@ namespace TravelManagement.Core.Models
         [System.Text.Json.Serialization.JsonIgnore]
         public Trip? Trip { get; set; }
 
+        /// <summary>
+        /// Anything special about this trip: "Half day — only Dolphin trip, Aguada, Calangute",
+        /// "Child seat". Shown to the team and the driver; on the invoice only when NotesOnInvoice.
+        /// </summary>
+        [System.ComponentModel.DataAnnotations.MaxLength(500)]
+        public string? Notes { get; set; }
+        public bool NotesOnInvoice { get; set; }
+
+        /// <summary>The organisation's own booking type ("Mopa Airport Pickup"); BookingType is what it works like.</summary>
+        public int? BookingTypeOptionId { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore]
+        public BookingTypeOption? BookingTypeOption { get; set; }
+
+        /// <summary>Self-drive rentals: the car model rented ("Thar Convertible"), whoever's car it is.</summary>
+        public int? RentalCarModelId { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore]
+        public RentalCarModel? RentalCarModel { get; set; }
+
+        /// <summary>Optional flight / train number for airport and station pickups / drops.</summary>
+        [System.ComponentModel.DataAnnotations.MaxLength(30)]
+        public string? FlightNo { get; set; }
+
         // Set when the booking was handed over from a linked organisation
         public int? TransferredFromOrgId { get; set; }
         public DateTime? TransferredAt { get; set; }
